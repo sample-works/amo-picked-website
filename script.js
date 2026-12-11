@@ -312,10 +312,26 @@ function initAmoSite() {
       return { thumb, excerpt };
     };
 
-    fetch('/feeds/posts/default?alt=json&max-results=25')
-      .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then((data) => {
-        const entries = data?.feed?.entry || [];
+    const fetchAllPosts = async () => {
+      const allEntries = [];
+      const pageSize = 150;
+      let startIndex = 1;
+
+      while (startIndex <= 600) {
+        const res = await fetch(`/feeds/posts/default?alt=json&max-results=${pageSize}&start-index=${startIndex}`);
+        if (!res.ok) throw new Error('Feed fetch failed');
+        const data = await res.json();
+        const batch = data?.feed?.entry || [];
+        allEntries.push(...batch);
+        if (batch.length < pageSize) break;
+        startIndex += pageSize;
+      }
+
+      return allEntries;
+    };
+
+    fetchAllPosts()
+      .then((entries) => {
         if (!entries.length) return;
 
         if (isArticle) {
@@ -361,7 +377,6 @@ function initAmoSite() {
             </div>`;
         } else {
           const cardsHtml = entries
-            .slice(0, 6)
             .map((e) => {
               const title = e.title?.$t || 'Photography Story';
               const url = getEntryUrl(e);
@@ -398,6 +413,9 @@ function initAmoSite() {
               </div>
               <div class="journal-grid">${cardsHtml}</div>
             </div>`;
+          if (window.location.hash === '#blogger-journal-slot') {
+            slot.scrollIntoView({ behavior: 'smooth' });
+          }
         }
       })
       .catch(() => {
