@@ -4,70 +4,10 @@
 <head>
   <meta charset='UTF-8'/>
   <meta content='width=device-width, initial-scale=1.0' name='viewport'/>
-
-  <!-- SEO Title & Meta Description -->
-  <b:if cond="data:blog.pageType == 'item'">
-    <title><data:blog.pageName/> — Amo Picked Photography</title>
-  <b:else/>
-    <title>Amo Picked Photography — Surf, Drone &amp; Travel Photographer in Arugam Bay &amp; Weligama</title>
-  </b:if>
-  <b:if cond='data:blog.metaDescription'>
-    <meta expr:content='data:blog.metaDescription' name='description'/>
-  <b:else/>
-    <meta content='Amo Picked Photography (4.9★, 58 Google reviews). 8+ years of surf photography, videography, 4K drone, camping, safari &amp; event coverage in Arugam Bay and Weligama, Sri Lanka. Open 24 hours.' name='description'/>
-  </b:if>
-
-  <link expr:href='data:blog.canonicalUrl' rel='canonical'/>
-  <meta content='index, follow, max-image-preview:large' name='robots'/>
-
-  <!-- OpenGraph & Social Preview -->
-  <meta content='website' property='og:type'/>
-  <meta expr:content='data:blog.title' property='og:site_name'/>
-  <meta expr:content='data:blog.pageTitle' property='og:title'/>
-  <meta content='Surf photography, videography, and 4K drone coverage across Arugam Bay and Weligama, Sri Lanka. Open 24 hours.' property='og:description'/>
-  <meta expr:content='data:blog.canonicalUrl' property='og:url'/>
+  <title><data:blog.pageTitle/></title>
+  <meta content='Amo Picked Photography (4.9★, 58 Google reviews). 8+ years of surf photography, videography, 4K drone, camping, safari &amp; event coverage in Arugam Bay and Weligama, Sri Lanka. Open 24 hours.' name='description'/>
   <meta content='https://cdn.jsdelivr.net/gh/sample-works/amo-picked-website@main/assets/hero-surf.jpg' property='og:image'/>
-  <meta content='summary_large_image' name='twitter:card'/>
-  <meta content='https://cdn.jsdelivr.net/gh/sample-works/amo-picked-website@main/assets/hero-surf.jpg' name='twitter:image'/>
-
   <b:include data='blog' name='all-head-content'/>
-
-  <!-- Structured Data (Schema.org LocalBusiness / ProfessionalService) -->
-  <script type='application/ld+json'>
-  {
-    "@context": "https://schema.org",
-    "@type": "ProfessionalService",
-    "name": "Amo Picked Photography",
-    "image": "https://cdn.jsdelivr.net/gh/sample-works/amo-picked-website@main/assets/hero-surf.jpg",
-    "description": "Photography, videography, and 4K drone coverage for surfing, travel, camping, lifestyle, safari, and events in Arugam Bay and Weligama, Sri Lanka with over 8 years of experience.",
-    "telephone": "+94771437301",
-    "priceRange": "$$",
-    "areaServed": ["Arugam Bay", "Weligama", "Sri Lanka"],
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": "349 Main Street",
-      "addressLocality": "Arugam Bay",
-      "postalCode": "32500",
-      "addressCountry": "LK"
-    },
-    "openingHoursSpecification": {
-      "@type": "OpeningHoursSpecification",
-      "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-      "opens": "00:00",
-      "closes": "23:59"
-    },
-    "aggregateRating": {
-      "@type": "AggregateRating",
-      "ratingValue": "4.9",
-      "reviewCount": "58"
-    },
-    "sameAs": [
-      "https://www.instagram.com/amo_picked/",
-      "https://lk.linkedin.com/in/amo-picked-66b3a1344",
-      "https://businessmap.lk/listing/amo-picked-arugam-bay"
-    ]
-  }
-  </script>
 
   <link href='https://fonts.googleapis.com' rel='preconnect'/>
   <link crossorigin='' href='https://fonts.gstatic.com' rel='preconnect'/>
@@ -96,9 +36,9 @@
     box-shadow: var(--shadow-sm);
   }
   #blogger-journal-slot .post-title {
-    font-size: 1.45rem;
+    font-size: 1.55rem;
     font-weight: 700;
-    margin-bottom: 0.65rem;
+    margin-bottom: 0.75rem;
   }
   #blogger-journal-slot .post-body {
     color: var(--ink-2);
@@ -158,8 +98,7 @@
     </header>
   </div>
 
-  <b:if cond="data:blog.pageType != 'item'">
-<main id="top">
+  <main id="top">
     <!-- ====================================================================
          Hero Section
          ==================================================================== -->
@@ -782,14 +721,13 @@
       </div>
     </section>
   </main>
-</b:if>
-<section class='section' id='blogger-journal-slot'>
-  <div class='container'>
-    <b:if cond="data:blog.pageType == 'item'">
-      <div style='margin-bottom:1.5rem;'>
-        <a class='btn btn-soft btn-sm' expr:href='data:blog.homepageUrl'>&#8592; All Services &amp; Portfolio</a>
+
+
+  <section class='section' id='blogger-journal-slot'>
+    <div class='container'>
+      <div id='articleBackBar' style='display:none;margin-bottom:1.5rem;'>
+        <a class='btn btn-soft btn-sm' href='/'>&#8592; All Services &amp; Portfolio</a>
       </div>
-    <b:else/>
       <div class='section-top' id='journalHeader' style='display:none;'>
         <div>
           <span class='pill-tag'>Photo Journal</span>
@@ -797,41 +735,34 @@
         </div>
         <p class='section-sub'>Surf spots, travel tips, and recent shoots in Sri Lanka.</p>
       </div>
-    </b:if>
-    <b:section class='main' id='main' showaddelement='yes'>
-      <b:widget id='Blog1' locked='false' title='Blog Posts' type='Blog'>
-        <b:includable id='main' var='top'>
-          <div class='blog-posts'>
-            <b:loop values='data:posts' var='post'>
-              <article class='post-outer'>
-                <b:if cond='data:post.title'>
-                  <b:if cond="data:blog.pageType == 'item'">
-                    <h1 class='section-title' style='margin-bottom:1rem;'><data:post.title/></h1>
-                  <b:else/>
-                    <h3 class='post-title'><a expr:href='data:post.url'><data:post.title/></a></h3>
+      <b:section class='main' id='main' showaddelement='yes'>
+        <b:widget id='Blog1' locked='false' title='Blog Posts' type='Blog'>
+          <b:includable id='main' var='top'>
+            <div class='blog-posts'>
+              <b:loop values='data:posts' var='post'>
+                <article class='post-outer'>
+                  <b:if cond='data:post.title'>
+                    <h2 class='post-title'><a expr:href='data:post.url'><data:post.title/></a></h2>
                   </b:if>
-                </b:if>
-                <div class='post-body'><data:post.body/></div>
-              </article>
-            </b:loop>
-          </div>
-        </b:includable>
-      </b:widget>
-    </b:section>
-    <b:if cond="data:blog.pageType == 'item'">
-      <div class='reviews-strip' style='margin-top:2rem;'>
+                  <div class='post-body'><data:post.body/></div>
+                </article>
+              </b:loop>
+            </div>
+          </b:includable>
+        </b:widget>
+      </b:section>
+      <div class='reviews-strip' id='articleBookBar' style='display:none;margin-top:2rem;'>
         <div>
           <h3>Ready to Book a Shoot in Arugam Bay or Weligama?</h3>
           <p class='section-sub'>Open 24 hours · Photo, Video &amp; 4K Drone · 4.9★ (58 Google Reviews)</p>
         </div>
         <div class='reviews-actions'>
           <a class='btn btn-primary btn-sm' href='https://wa.me/94771437301' rel='noopener' target='_blank'>WhatsApp +94 77 143 7301</a>
-          <a class='btn btn-soft btn-sm' expr:href='data:blog.homepageUrl'>Book Session</a>
+          <a class='btn btn-soft btn-sm' href='/#book'>Book Session</a>
         </div>
       </div>
-    </b:if>
-  </div>
-</section>
+    </div>
+  </section>
 
   <footer class="footer">
     <div class="container footer-inner">
@@ -868,15 +799,62 @@
     </div>
   </div>
 
+  <script type='application/ld+json'>
+  //<![CDATA[
+  {
+    "@context": "https://schema.org",
+    "@type": "ProfessionalService",
+    "name": "Amo Picked Photography",
+    "image": "https://cdn.jsdelivr.net/gh/sample-works/amo-picked-website@main/assets/hero-surf.jpg",
+    "description": "Photography, videography, and 4K drone coverage for surfing, travel, camping, lifestyle, safari, and events in Arugam Bay and Weligama, Sri Lanka with over 8 years of experience.",
+    "telephone": "+94771437301",
+    "priceRange": "$$",
+    "areaServed": ["Arugam Bay", "Weligama", "Sri Lanka"],
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "349 Main Street",
+      "addressLocality": "Arugam Bay",
+      "postalCode": "32500",
+      "addressCountry": "LK"
+    },
+    "openingHoursSpecification": {
+      "@type": "OpeningHoursSpecification",
+      "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+      "opens": "00:00",
+      "closes": "23:59"
+    },
+    "aggregateRating": {
+      "@type": "AggregateRating",
+      "ratingValue": "4.9",
+      "reviewCount": "58"
+    },
+    "sameAs": [
+      "https://www.instagram.com/amo_picked/",
+      "https://lk.linkedin.com/in/amo-picked-66b3a1344",
+      "https://businessmap.lk/listing/amo-picked-arugam-bay"
+    ]
+  }
+  //]]>
+  </script>
+
   <script type='text/javascript'>
   //<![CDATA[
   (function () {
     var REPO = 'sample-works/amo-picked-website';
     var FALLBACK_REF = '93e41d1';
+    var isArticlePage = /^\/\d{4}\/\d{2}\/|^\/p\//.test(window.location.pathname);
 
-    // Hide empty journal slot on homepage when no blog posts exist yet
+    var topMain = document.getElementById('top');
     var slot = document.getElementById('blogger-journal-slot');
-    if (slot) {
+    var header = document.getElementById('journalHeader');
+    var backBar = document.getElementById('articleBackBar');
+    var bookBar = document.getElementById('articleBookBar');
+
+    if (isArticlePage && topMain) {
+      topMain.style.display = 'none';
+      if (backBar) backBar.style.display = 'block';
+      if (bookBar) bookBar.style.display = 'flex';
+    } else if (slot) {
       var visiblePosts = 0;
       slot.querySelectorAll('.post-outer').forEach(function (post) {
         var hasText = post.innerText.trim().length > 0;
@@ -887,8 +865,7 @@
           visiblePosts++;
         }
       });
-      var header = document.getElementById('journalHeader');
-      if (visiblePosts === 0 && header) {
+      if (visiblePosts === 0) {
         slot.style.display = 'none';
       } else if (header) {
         header.style.display = 'flex';
@@ -897,7 +874,7 @@
 
     function loadLatest(ref) {
       var base = 'https://cdn.jsdelivr.net/gh/' + REPO + '@' + ref;
-      if (ref !== FALLBACK_REF) {
+      if (ref.indexOf(FALLBACK_REF) !== 0) {
         var css = document.createElement('link');
         css.rel = 'stylesheet';
         css.href = base + '/styles.css';
