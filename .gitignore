@@ -1,3 +1,6 @@
 amo-picked-complete.html
 .DS_Store
 Thumbs.db
+automation/client_secrets.json
+automation/token.json
+*.secrets.json
