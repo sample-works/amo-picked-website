@@ -9,6 +9,22 @@ function initAmoSite() {
   const themeToggle = document.getElementById('themeToggle');
   const themeIcon = document.getElementById('themeIcon');
 
+  // Ensure Blogs nav link exists even on cached/static Blogger templates
+  if (navLinks && !navLinks.querySelector('a[href$="#blogger-journal-slot"]')) {
+    const blogLi = document.createElement('li');
+    const blogLink = document.createElement('a');
+    blogLink.href = '#blogger-journal-slot';
+    blogLink.textContent = 'Blogs';
+    blogLi.appendChild(blogLink);
+    const bookLi = navLinks.querySelector('a[href$="#book"]')?.closest('li');
+    if (bookLi) navLinks.insertBefore(blogLi, bookLi);
+    else navLinks.appendChild(blogLi);
+  }
+
+  if (document.title.includes('<data:blog.pageName/>')) {
+    document.title = 'Amo Picked Photography — Arugam Bay & Weligama Photo, Video & Drone';
+  }
+
   // Light / Dark theme toggle
   const applyTheme = (theme) => {
     if (theme === 'dark') {
