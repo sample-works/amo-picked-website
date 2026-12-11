@@ -1,19 +1,27 @@
 """
 Amo Picked Photography — Google Blogger API v3 Auto-Scheduler & Publisher.
 
-Reads SEO HTML posts from ../blog-posts/*.html and publishes or schedules
-them to your Blogger site via the official Google Blogger API v3 (OAuth 2.0).
+Uses 100% Python standard library (zero pip install required, compatible with
+Windows Application Control policies). Reads SEO HTML posts from
+../blog-posts/*.html and publishes or schedules them via Google Blogger API v3.
 """
 
 import argparse
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
 import os
 from pathlib import Path
 import re
-from typing import List, Optional
+import time
+from typing import Dict, List, Optional
+import urllib.error
+import urllib.parse
+import urllib.request
+import webbrowser
 
-SCOPES = ["https://www.googleapis.com/auth/blogger"]
+SCOPES = "https://www.googleapis.com/auth/blogger"
 DEFAULT_BLOG_URL = "https://amopickedarugambay.blogspot.com/"
 SL_TZ = timezone(timedelta(hours=5, minutes=30))
 
@@ -68,57 +76,172 @@ def parse_post_file(path: Path) -> BlogPostDraft:
 
 def load_all_posts(posts_dir: Path) -> List[BlogPostDraft]:
     """Load all .html post drafts sorted by filename."""
-    files = sorted(posts_dir.glob("*.html"))
-    return [parse_post_file(p) for p in files]
+    return [parse_post_file(p) for p in sorted(posts_dir.glob("*.html"))]
 
 
-def get_blogger_service(secrets_path: Path, token_path: Path):
-    """Authenticate with OAuth 2.0 and return a Blogger v3 API client."""
+def _http_json(
+    url: str,
+    method: str = "GET",
+    headers: Optional[Dict[str, str]] = None,
+    data: Optional[bytes] = None,
+) -> dict:
+    req = urllib.request.Request(url, data=data, method=method)
+    for k, v in (headers or {}).items():
+        req.add_header(k, v)
     try:
-        from google.auth.transport.requests import Request
-        from google.oauth2.credentials import Credentials
-        from google_auth_oauthlib.flow import InstalledAppFlow
-        from googleapiclient.discovery import build
-    except ImportError as exc:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise SystemExit(f"HTTP {exc.code} calling {url}:\n{detail}") from exc
+
+
+def _oauth_flow(secrets_path: Path) -> dict:
+    """Run local loopback OAuth 2.0 authorization flow using Python stdlib."""
+    if not secrets_path.exists():
         raise SystemExit(
-            "Missing Google API dependencies. Run:\n"
-            f"  pip install -r {BASE_DIR / 'requirements.txt'}"
-        ) from exc
+            f"OAuth secrets file not found at: {secrets_path}\n"
+            f"Follow {BASE_DIR / 'SETUP-BLOGGER-API.md'} to download client_secrets.json."
+        )
 
-    creds = None
-    if token_path.exists():
-        creds = Credentials.from_authorized_user_file(str(token_path), SCOPES)
+    raw_secrets = json.loads(secrets_path.read_text(encoding="utf-8"))
+    cfg = raw_secrets.get("installed") or raw_secrets.get("web")
+    if not cfg:
+        raise SystemExit("Invalid client_secrets.json: missing 'installed' or 'web' key.")
 
-    if not creds or not creds.valid:
-        if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
+    client_id = cfg["client_id"]
+    client_secret = cfg["client_secret"]
+    auth_uri = cfg.get("auth_uri", "https://accounts.google.com/o/oauth2/v2/auth")
+    token_uri = cfg.get("token_uri", "https://oauth2.googleapis.com/token")
+
+    auth_code: Dict[str, Optional[str]] = {"code": None, "error": None}
+
+    class CallbackHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            parsed = urllib.parse.urlparse(self.path)
+            qs = urllib.parse.parse_qs(parsed.query)
+            auth_code["code"] = (qs.get("code") or [None])[0]
+            auth_code["error"] = (qs.get("error") or [None])[0]
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(
+                b"<html><body style='font-family:sans-serif;padding:2rem;'>"
+                b"<h2>Authorization complete</h2>"
+                b"<p>You can close this tab and return to PowerShell.</p>"
+                b"</body></html>"
+            )
+
+        def log_message(self, format, *args):
+            return
+
+    server = HTTPServer(("127.0.0.1", 0), CallbackHandler)
+    port = server.server_address[1]
+    redirect_uri = f"http://127.0.0.1:{port}"
+
+    params = urllib.parse.urlencode(
+        {
+            "client_id": client_id,
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": SCOPES,
+            "access_type": "offline",
+            "prompt": "consent",
+        }
+    )
+    url = f"{auth_uri}?{params}"
+    print(f"\nOpening Google sign-in in your browser...\nIf it does not open, paste this URL:\n{url}\n")
+    webbrowser.open(url)
+
+    server.handle_request()
+    server.server_close()
+
+    if auth_code["error"] or not auth_code["code"]:
+        raise SystemExit(f"OAuth authorization failed: {auth_code['error']}")
+
+    form = urllib.parse.urlencode(
+        {
+            "code": auth_code["code"],
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "redirect_uri": redirect_uri,
+            "grant_type": "authorization_code",
+        }
+    ).encode("utf-8")
+    tok = _http_json(
+        token_uri,
+        method="POST",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        data=form,
+    )
+    tok["client_id"] = client_id
+    tok["client_secret"] = client_secret
+    tok["token_uri"] = token_uri
+    tok["expires_at"] = int(time.time()) + int(tok.get("expires_in", 3600))
+    return tok
+
+
+def get_access_token(secrets_path: Path, token_path: Path) -> str:
+    """Return a valid OAuth access token, refreshing or prompting as needed."""
+    tok = json.loads(token_path.read_text(encoding="utf-8")) if token_path.exists() else None
+
+    if not tok or not tok.get("access_token"):
+        tok = _oauth_flow(secrets_path)
+        token_path.write_text(json.dumps(tok, indent=2), encoding="utf-8")
+        return tok["access_token"]
+
+    if int(time.time()) >= int(tok.get("expires_at", 0)) - 60:
+        refresh_token = tok.get("refresh_token")
+        if not refresh_token:
+            tok = _oauth_flow(secrets_path)
         else:
-            if not secrets_path.exists():
-                raise SystemExit(
-                    f"OAuth secrets file not found at: {secrets_path}\n"
-                    f"Follow {BASE_DIR / 'SETUP-BLOGGER-API.md'} to download client_secrets.json."
-                )
-            flow = InstalledAppFlow.from_client_secrets_file(str(secrets_path), SCOPES)
-            creds = flow.run_local_server(port=0)
+            form = urllib.parse.urlencode(
+                {
+                    "client_id": tok["client_id"],
+                    "client_secret": tok["client_secret"],
+                    "refresh_token": refresh_token,
+                    "grant_type": "refresh_token",
+                }
+            ).encode("utf-8")
+            refreshed = _http_json(
+                tok.get("token_uri", "https://oauth2.googleapis.com/token"),
+                method="POST",
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+                data=form,
+            )
+            tok["access_token"] = refreshed["access_token"]
+            tok["expires_at"] = int(time.time()) + int(refreshed.get("expires_in", 3600))
+        token_path.write_text(json.dumps(tok, indent=2), encoding="utf-8")
 
-        token_path.write_text(creds.to_json(), encoding="utf-8")
-
-    return build("blogger", "v3", credentials=creds)
+    return tok["access_token"]
 
 
-def resolve_blog_id(service, blog_url: str) -> str:
-    """Resolve Blogger blogId from the public blog URL."""
-    blog = service.blogs().getByUrl(url=blog_url).execute()
+def blogger_api(token: str, path: str, method: str = "GET", body: Optional[dict] = None) -> dict:
+    url = f"https://www.googleapis.com/blogger/v3{path}"
+    headers = {"Authorization": f"Bearer {token}"}
+    data = None
+    if body is not None:
+        headers["Content-Type"] = "application/json; charset=utf-8"
+        data = json.dumps(body).encode("utf-8")
+    return _http_json(url, method=method, headers=headers, data=data)
+
+
+def resolve_blog_id(token: str, blog_url: str) -> str:
+    q = urllib.parse.urlencode({"url": blog_url})
+    blog = blogger_api(token, f"/blogs/byurl?{q}")
     return blog["id"]
 
 
-def fetch_existing_titles(service, blog_id: str) -> dict:
-    """Fetch existing live, scheduled, and draft post titles to prevent duplicates."""
+def fetch_existing_titles(token: str, blog_id: str) -> dict:
     existing = {}
     for status in ("live", "scheduled", "draft"):
-        req = service.posts().list(blogId=blog_id, status=status, maxResults=100)
-        while req is not None:
-            resp = req.execute()
+        page_token = None
+        while True:
+            params = {"status": status, "maxResults": 100}
+            if page_token:
+                params["pageToken"] = page_token
+            q = urllib.parse.urlencode(params)
+            resp = blogger_api(token, f"/blogs/{blog_id}/posts?{q}")
             for item in resp.get("items", []):
                 existing[item["title"].strip().lower()] = {
                     "id": item["id"],
@@ -126,19 +249,20 @@ def fetch_existing_titles(service, blog_id: str) -> dict:
                     "url": item.get("url", ""),
                     "published": item.get("published", ""),
                 }
-            req = service.posts().list_next(req, resp)
+            page_token = resp.get("nextPageToken")
+            if not page_token:
+                break
     return existing
 
 
 def insert_post(
-    service,
+    token: str,
     blog_id: str,
     draft: BlogPostDraft,
     published_iso: Optional[str] = None,
     is_draft: bool = False,
 ) -> dict:
-    """Publish or schedule a single post via Blogger API v3."""
-    body = {
+    body: Dict[str, object] = {
         "kind": "blogger#post",
         "title": draft.title,
         "content": draft.content,
@@ -147,15 +271,11 @@ def insert_post(
     if published_iso:
         body["published"] = published_iso
 
-    return (
-        service.posts()
-        .insert(blogId=blog_id, body=body, isDraft=is_draft)
-        .execute()
-    )
+    q = urllib.parse.urlencode({"isDraft": "true" if is_draft else "false"})
+    return blogger_api(token, f"/blogs/{blog_id}/posts?{q}", method="POST", body=body)
 
 
 def compute_schedule(posts: List[BlogPostDraft], interval_days: int, hour_ist: int) -> List[tuple]:
-    """Publish first 2 posts immediately; schedule the rest every interval_days."""
     now = datetime.now(SL_TZ)
     plan = []
     future_step = 1
@@ -199,9 +319,9 @@ def main() -> None:
             print(f"  Action: {action}" + (f" ({iso_time})" if iso_time else ""))
         return
 
-    service = get_blogger_service(args.secrets, args.token)
-    blog_id = resolve_blog_id(service, args.blog_url)
-    existing = fetch_existing_titles(service, blog_id)
+    token = get_access_token(args.secrets, args.token)
+    blog_id = resolve_blog_id(token, args.blog_url)
+    existing = fetch_existing_titles(token, blog_id)
     print(f"Connected to blogId={blog_id} ({args.blog_url}) — {len(existing)} existing posts found.")
 
     if args.list:
@@ -216,7 +336,7 @@ def main() -> None:
         if draft.title.lower() in existing:
             print(f"Skipped (already exists on Blogger): {draft.title}")
             return
-        res = insert_post(service, blog_id, draft, published_iso=args.schedule, is_draft=args.draft)
+        res = insert_post(token, blog_id, draft, published_iso=args.schedule, is_draft=args.draft)
         print(f"Created post id={res['id']} status={res.get('status')} url={res.get('url', '(scheduled/draft)')}")
         return
 
@@ -225,7 +345,7 @@ def main() -> None:
             if post.title.lower() in existing:
                 print(f"[SKIP] Already exists: {post.title}")
                 continue
-            res = insert_post(service, blog_id, post, published_iso=iso_time, is_draft=False)
+            res = insert_post(token, blog_id, post, published_iso=iso_time, is_draft=False)
             print(f"[{action}] id={res['id']} -> {post.title} ({res.get('url', 'scheduled')})")
         return
 
