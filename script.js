@@ -252,9 +252,158 @@ function initAmoSite() {
 
   // Seamless right-to-left infinite duplication for Google reviews marquee
   const reviewsTrack = document.getElementById('reviewsTrack');
-  if (reviewsTrack) {
+  if (reviewsTrack && !reviewsTrack.dataset.cloned) {
+    reviewsTrack.dataset.cloned = 'true';
     reviewsTrack.innerHTML += reviewsTrack.innerHTML;
   }
+
+  // Blogger live JSON feed & article renderer (works in BOTH Classic & Layouts themes)
+  (function initBloggerFeed() {
+    const isBloggerHost = /\.blogspot\.|\.blogger\./i.test(window.location.hostname) || !!document.getElementById('blogger-journal-slot');
+    if (!isBloggerHost) return;
+
+    const path = window.location.pathname;
+    const isArticle = /^\/\d{4}\/\d{2}\/|^\/p\//.test(path);
+    const topMain = document.getElementById('top');
+    let slot = document.getElementById('blogger-journal-slot');
+
+    if (!slot) {
+      slot = document.createElement('section');
+      slot.id = 'blogger-journal-slot';
+      slot.className = 'section';
+      const footer = document.querySelector('footer.footer');
+      if (footer && footer.parentNode) {
+        footer.parentNode.insertBefore(slot, footer);
+      }
+    }
+
+    if (isArticle && topMain) {
+      topMain.style.display = 'none';
+      document.querySelectorAll('.navbar a[href^="#"]').forEach((a) => {
+        const href = a.getAttribute('href');
+        if (href && href !== '#top') a.setAttribute('href', `/${href}`);
+        else if (href === '#top') a.setAttribute('href', '/');
+      });
+    }
+
+    const escapeHtml = (str) =>
+      String(str || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const formatDate = (iso) => {
+      try {
+        return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+      } catch {
+        return '';
+      }
+    };
+
+    const getEntryUrl = (entry) => {
+      const alt = (entry.link || []).find((l) => l.rel === 'alternate');
+      return alt ? alt.href : '#';
+    };
+
+    const extractThumbAndExcerpt = (htmlStr) => {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = htmlStr || '';
+      const img = tmp.querySelector('img');
+      const thumb = img ? img.getAttribute('src') : '';
+      const text = (tmp.textContent || '').replace(/\s+/g, ' ').trim();
+      const excerpt = text.length > 135 ? `${text.slice(0, 135).trim()}…` : text;
+      return { thumb, excerpt };
+    };
+
+    fetch('/feeds/posts/default?alt=json&max-results=25')
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((data) => {
+        const entries = data?.feed?.entry || [];
+        if (!entries.length) return;
+
+        if (isArticle) {
+          const match =
+            entries.find((e) => {
+              try {
+                return new URL(getEntryUrl(e)).pathname === path;
+              } catch {
+                return false;
+              }
+            }) || entries[0];
+
+          const title = match.title?.$t || '';
+          const bodyHtml = match.content?.$t || match.summary?.$t || '';
+          const dateStr = formatDate(match.published?.$t);
+          const labels = (match.category || []).map((c) => c.term).filter(Boolean);
+
+          document.title = `${title} — Amo Picked Photography`;
+          slot.style.display = 'block';
+          slot.innerHTML = `
+            <div class="container">
+              <div style="max-width:860px;margin:0 auto 1.25rem;">
+                <a class="btn btn-soft btn-sm" href="/">← All Services &amp; Portfolio</a>
+              </div>
+              <article class="article-card">
+                <div class="journal-tags">
+                  ${dateStr ? `<span>${escapeHtml(dateStr)}</span>` : ''}
+                  ${labels.map((l) => `<span>${escapeHtml(l)}</span>`).join('')}
+                </div>
+                <h1>${escapeHtml(title)}</h1>
+                <div class="article-body">${bodyHtml}</div>
+              </article>
+              <div class="reviews-strip" style="max-width:860px;margin:2rem auto 0;">
+                <div>
+                  <h3>Ready to Book a Shoot in Arugam Bay or Weligama?</h3>
+                  <p class="section-sub">Open 24 hours · Photo, Video &amp; 4K Drone · 4.9★ (58 Google Reviews)</p>
+                </div>
+                <div class="reviews-actions">
+                  <a class="btn btn-primary btn-sm" href="https://wa.me/94771437301" target="_blank" rel="noopener">WhatsApp +94 77 143 7301</a>
+                  <a class="btn btn-soft btn-sm" href="/#book">Book Session</a>
+                </div>
+              </div>
+            </div>`;
+        } else {
+          const cardsHtml = entries
+            .slice(0, 6)
+            .map((e) => {
+              const title = e.title?.$t || 'Photography Story';
+              const url = getEntryUrl(e);
+              const dateStr = formatDate(e.published?.$t);
+              const labels = (e.category || []).map((c) => c.term).filter(Boolean).slice(0, 2);
+              const { thumb, excerpt } = extractThumbAndExcerpt(e.content?.$t || e.summary?.$t || '');
+              return `
+                <article class="journal-card">
+                  ${thumb ? `<a href="${escapeHtml(url)}" class="journal-thumb"><img src="${escapeHtml(thumb)}" alt="${escapeHtml(title)}" loading="lazy" /></a>` : ''}
+                  <div class="journal-body">
+                    <div>
+                      ${dateStr ? `<span class="journal-date">${escapeHtml(dateStr)}</span>` : ''}
+                      <h3><a href="${escapeHtml(url)}">${escapeHtml(title)}</a></h3>
+                      <p>${escapeHtml(excerpt)}</p>
+                    </div>
+                    <div>
+                      ${labels.length ? `<div class="journal-tags" style="margin-bottom:0.75rem;">${labels.map((l) => `<span>${escapeHtml(l)}</span>`).join('')}</div>` : ''}
+                      <a href="${escapeHtml(url)}" class="text-action">Read Guide →</a>
+                    </div>
+                  </div>
+                </article>`;
+            })
+            .join('');
+
+          slot.style.display = 'block';
+          slot.innerHTML = `
+            <div class="container">
+              <div class="section-top">
+                <div>
+                  <span class="pill-tag">Photo Journal</span>
+                  <h2 class="section-title">Stories &amp; Location Guides</h2>
+                </div>
+                <p class="section-sub">Surf spots, travel tips, and recent shoots in Arugam Bay &amp; Weligama.</p>
+              </div>
+              <div class="journal-grid">${cardsHtml}</div>
+            </div>`;
+        }
+      })
+      .catch(() => {
+        // Keep existing layout if feed unavailable
+      });
+  })();
 
   // 1) Optional automatic live Instagram feed via Behold.so (free Meta API bridge)
   // Connect @amo_picked at https://behold.so and paste your JSON feed URL below:
