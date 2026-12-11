@@ -6,10 +6,10 @@
   <meta content='width=device-width, initial-scale=1.0' name='viewport'/>
 
   <!-- SEO Title & Meta Description -->
-  <b:if cond='data:blog.canonicalUrl == data:blog.canonicalHomepageUrl'>
-    <title>Amo Picked Photography — Surf, Drone &amp; Travel Photographer in Arugam Bay &amp; Weligama</title>
-  <b:else/>
+  <b:if cond='data:blog.pageType == &quot;item&quot; or data:blog.pageType == &quot;static_page&quot;'>
     <title><data:blog.pageName/> — Amo Picked Photography</title>
+  <b:else/>
+    <title>Amo Picked Photography — Surf, Drone &amp; Travel Photographer in Arugam Bay &amp; Weligama</title>
   </b:if>
   <b:if cond='data:blog.metaDescription'>
     <meta expr:content='data:blog.metaDescription' name='description'/>
@@ -158,7 +158,7 @@
     </header>
   </div>
 
-  <b:if cond='data:blog.canonicalUrl == data:blog.canonicalHomepageUrl'>
+  <b:if cond='data:blog.pageType != &quot;item&quot; and data:blog.pageType != &quot;static_page&quot;'>
 <main id="top">
     <!-- ====================================================================
          Hero Section
@@ -785,7 +785,7 @@
 </b:if>
 <section class='section' id='blogger-journal-slot'>
   <div class='container'>
-    <b:if cond='data:blog.canonicalUrl != data:blog.canonicalHomepageUrl'>
+    <b:if cond='data:blog.pageType == &quot;item&quot; or data:blog.pageType == &quot;static_page&quot;'>
       <div style='margin-bottom:1.5rem;'>
         <a class='btn btn-soft btn-sm' expr:href='data:blog.homepageUrl'>&#8592; All Services &amp; Portfolio</a>
       </div>
@@ -799,16 +799,16 @@
       </div>
     </b:if>
     <b:section class='main' id='main' showaddelement='yes'>
-      <b:widget id='Blog1' locked='false' title='Blog Posts' type='Blog'>
+      <b:widget id='Blog1' locked='false' title='Blog Posts' type='Blog' version='1'>
         <b:includable id='main' var='top'>
           <div class='blog-posts'>
             <b:loop values='data:posts' var='post'>
               <article class='post-outer'>
                 <b:if cond='data:post.title'>
-                  <b:if cond='data:blog.canonicalUrl == data:blog.canonicalHomepageUrl'>
-                    <h3 class='post-title'><a expr:href='data:post.url'><data:post.title/></a></h3>
-                  <b:else/>
+                  <b:if cond='data:blog.pageType == &quot;item&quot; or data:blog.pageType == &quot;static_page&quot;'>
                     <h1 class='section-title' style='margin-bottom:1rem;'><data:post.title/></h1>
+                  <b:else/>
+                    <h3 class='post-title'><a expr:href='data:post.url'><data:post.title/></a></h3>
                   </b:if>
                 </b:if>
                 <div class='post-body'><data:post.body/></div>
@@ -818,7 +818,7 @@
         </b:includable>
       </b:widget>
     </b:section>
-    <b:if cond='data:blog.canonicalUrl != data:blog.canonicalHomepageUrl'>
+    <b:if cond='data:blog.pageType == &quot;item&quot; or data:blog.pageType == &quot;static_page&quot;'>
       <div class='reviews-strip' style='margin-top:2rem;'>
         <div>
           <h3>Ready to Book a Shoot in Arugam Bay or Weligama?</h3>
